@@ -1,0 +1,1 @@
+{"description":"Projeto escolar de Segurança nas Redes: registra IP e localização aproximada, GPS só com permissão, painel protegido por senha.","engines":{"node":">=18"},"main":"server.js","name":"projeto-seguranca-redes","scripts":{"start":"node server.js"},"version":"1.0.0"}
