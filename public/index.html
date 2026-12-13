@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Segurança nas Redes — O que um site sabe sobre você?</title>
+<style>
+  * { box-sizing: border-box; margin: 0; font-family: system-ui, sans-serif; }
+  body { background: #0b0f14; color: #e8eef4; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .card { max-width: 560px; width: 100%; background: #131a22; border: 1px solid #243140; border-radius: 16px; padding: 28px; }
+  h1 { font-size: 1.5rem; margin-bottom: 8px; }
+  .sub { color: #9fb0c0; margin-bottom: 20px; line-height: 1.5; }
+  .aviso { background: #2a2113; border: 1px solid #6b5518; color: #ffd97a; border-radius: 10px; padding: 12px 14px; font-size: .9rem; line-height: 1.5; margin-bottom: 20px; }
+  .linha { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #1e2936; font-size: .95rem; }
+  .linha b { color: #9fb0c0; font-weight: 600; white-space: nowrap; }
+  .linha span { text-align: right; word-break: break-all; }
+  button { width: 100%; margin-top: 20px; padding: 14px; border: 0; border-radius: 10px; background: #e63946; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  .rodape { margin-top: 18px; color: #71869a; font-size: .85rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Você sabe o que um site descobre de você?</h1>
+  <p class="sub">Projeto escolar de <b>Segurança nas Redes</b>. Ao abrir esta página, algumas informações do seu acesso já foram registradas — sem você clicar em nada:</p>
+
+  <div class="aviso">⚠️ Demonstração educacional: os dados abaixo ficam registrados no painel do projeto só para a apresentação na escola e serão apagados depois.</div>
+
+  <div id="dados"><p class="sub">Carregando seus dados…</p></div>
+
+  <button id="btnLocal">Permitir localização exata (GPS)</button>
+
+  <p class="rodape">
+    O <b>IP</b> e a cidade aproximada qualquer site consegue ver, sem pedir permissão.<br>
+    A <b>localização exata</b> só é enviada se você clicar no botão acima e permitir no navegador.<br>
+    Pense antes de clicar em “permitir” em sites que você não conhece.
+  </p>
+</div>
+
+<script>
+const div = document.getElementById('dados');
+const btn = document.getElementById('btnLocal');
+
+function mostrar(v) {
+  const local = [v.cidade, v.estado, v.pais].filter(Boolean).join(' · ') || 'Não identificado';
+  div.innerHTML = `
+    <div class="linha"><b>Seu IP</b><span>${v.ip}</span></div>
+    <div class="linha"><b>Local aprox. (pelo IP)</b><span>${local}</span></div>
+    <div class="linha"><b>Operadora</b><span>${v.operadora || '—'}</span></div>
+    <div class="linha"><b>Idioma</b><span>${v.idioma || '—'}</span></div>
+    <div class="linha"><b>Tela</b><span>${v.tela || '—'}</span></div>
+    <div class="linha"><b>Localização exata</b><span>${v.latitude != null ? v.latitude.toFixed(5) + ', ' + v.longitude.toFixed(5) + ' (±' + Math.round(v.precisaoMetros) + ' m)' : 'Não permitida'}</span></div>`;
+}
+
+async function registrar(extra = {}) {
+  const r = await fetch('/api/visita', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      navegador: navigator.userAgent,
+      idioma: navigator.language,
+      tela: screen.width + 'x' + screen.height,
+      ...extra,
+    }),
+  });
+  const j = await r.json();
+  mostrar(j.registrado);
+}
+
+// Registra assim que a página abre (IP + local aproximado)
+registrar();
+
+btn.addEventListener('click', () => {
+  btn.disabled = true;
+  btn.textContent = 'Pedindo permissão…';
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      registrar({
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        precisao: pos.coords.accuracy,
+      });
+      btn.textContent = 'Localização exata enviada ✓';
+    },
+    () => {
+      btn.disabled = false;
+      btn.textContent = 'Permissão negada — tente de novo';
+    }
+  );
+});
+</script>
+</body>
+</html>

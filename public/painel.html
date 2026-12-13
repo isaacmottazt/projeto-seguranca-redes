@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel — Visitas registradas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; font-family: system-ui, sans-serif; }
+  body { background: #0b0f14; color: #e8eef4; padding: 20px; }
+  h1 { font-size: 1.3rem; margin-bottom: 16px; }
+  .topo { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  input { padding: 10px 12px; border-radius: 8px; border: 1px solid #243140; background: #131a22; color: #e8eef4; }
+  button { padding: 10px 16px; border: 0; border-radius: 8px; background: #e63946; color: #fff; font-weight: 700; cursor: pointer; }
+  button.sec { background: #243140; }
+  .visita { background: #131a22; border: 1px solid #243140; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; font-size: .92rem; line-height: 1.7; }
+  .visita b { color: #9fb0c0; }
+  a { color: #6cb2f5; }
+  #msg { color: #ffd97a; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<h1>Painel — quem entrou no site</h1>
+<div class="topo">
+  <input type="password" id="senha" placeholder="Senha do painel">
+  <button id="btnVer">Ver visitas</button>
+  <button class="sec" id="btnApagar">Apagar todas</button>
+</div>
+<p id="msg"></p>
+<div id="lista"></div>
+
+<script>
+const senha = document.getElementById('senha');
+const lista = document.getElementById('lista');
+const msg = document.getElementById('msg');
+
+async function carregar() {
+  const r = await fetch('/api/visitas', { headers: { 'x-admin-password': senha.value } });
+  if (!r.ok) { msg.textContent = 'Senha incorreta.'; lista.innerHTML = ''; return; }
+  const visitas = await r.json();
+  msg.textContent = visitas.length + ' visita(s) registrada(s).';
+  lista.innerHTML = visitas.map(v => {
+    const quando = new Date(v.dataHora).toLocaleString('pt-BR');
+    const local = [v.cidade, v.estado, v.pais].filter(Boolean).join(' · ') || '—';
+    const gps = v.latitude != null
+      ? `<a href="https://www.google.com/maps?q=${v.latitude},${v.longitude}" target="_blank">${v.latitude.toFixed(5)}, ${v.longitude.toFixed(5)}</a> (±${Math.round(v.precisaoMetros)} m)`
+      : 'não permitida';
+    return `<div class="visita">
+      <b>Quando:</b> ${quando}<br>
+      <b>IP:</b> ${v.ip}<br>
+      <b>Local aprox.:</b> ${local}<br>
+      <b>Operadora:</b> ${v.operadora || '—'}<br>
+      <b>GPS exato:</b> ${gps}<br>
+      <b>Aparelho/navegador:</b> ${v.navegador || '—'}
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('btnVer').addEventListener('click', carregar);
+document.getElementById('btnApagar').addEventListener('click', async () => {
+  if (!confirm('Apagar todas as visitas registradas?')) return;
+  const r = await fetch('/api/visitas', { method: 'DELETE', headers: { 'x-admin-password': senha.value } });
+  msg.textContent = r.ok ? 'Visitas apagadas.' : 'Senha incorreta.';
+  if (r.ok) lista.innerHTML = '';
+});
+</script>
+</body>
+</html>
