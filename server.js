@@ -97,6 +97,19 @@ const servidor = http.createServer(async (req, res) => {
     return enviarJSON(res, { ok: true, registrado: visita });
   }
 
+  // Atualiza a visita com o GPS exato (só chega se a pessoa permitiu)
+  if (url.pathname === '/api/visita/gps' && req.method === 'POST') {
+    const corpo = await lerCorpo(req);
+    const visitas = lerVisitas();
+    const visita = visitas.find(v => v.id === corpo.id);
+    if (!visita) return enviarJSON(res, { erro: 'Visita nao encontrada' }, 404);
+    visita.latitude = corpo.latitude ?? null;
+    visita.longitude = corpo.longitude ?? null;
+    visita.precisaoMetros = corpo.precisao ?? null;
+    salvarVisitas(visitas);
+    return enviarJSON(res, { ok: true, registrado: visita });
+  }
+
   // Lista as visitas (painel, com senha)
   if (url.pathname === '/api/visitas' && req.method === 'GET') {
     if (!autorizado(req)) return enviarJSON(res, { erro: 'Senha incorreta' }, 401);
