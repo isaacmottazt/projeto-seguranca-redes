@@ -52,7 +52,9 @@ function mostrar(v) {
     <div class="linha"><b>Localização exata</b><span>${v.latitude != null ? v.latitude.toFixed(5) + ', ' + v.longitude.toFixed(5) + ' (±' + Math.round(v.precisaoMetros) + ' m)' : 'Não permitida'}</span></div>`;
 }
 
-async function registrar(extra = {}) {
+let visitaId = null;
+
+async function registrar() {
   const r = await fetch('/api/visita', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -60,34 +62,45 @@ async function registrar(extra = {}) {
       navegador: navigator.userAgent,
       idioma: navigator.language,
       tela: screen.width + 'x' + screen.height,
-      ...extra,
     }),
   });
   const j = await r.json();
+  visitaId = j.registrado.id;
   mostrar(j.registrado);
 }
 
-// Registra assim que a página abre (IP + local aproximado)
-registrar();
-
-btn.addEventListener('click', () => {
+function pedirGPS() {
   btn.disabled = true;
-  btn.textContent = 'Pedindo permissão…';
+  btn.textContent = 'Pedindo permissão de localização…';
   navigator.geolocation.getCurrentPosition(
-    pos => {
-      registrar({
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-        precisao: pos.coords.accuracy,
+    async pos => {
+      const r = await fetch('/api/visita/gps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: visitaId,
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          precisao: pos.coords.accuracy,
+        }),
       });
+      const j = await r.json();
+      mostrar(j.registrado);
       btn.textContent = 'Localização exata enviada ✓';
     },
     () => {
       btn.disabled = false;
-      btn.textContent = 'Permissão negada — tente de novo';
-    }
+      btn.textContent = 'Permissão negada — toque pra tentar de novo';
+    },
+    { enableHighAccuracy: true, timeout: 15000 }
   );
-});
+}
+
+// 1) Registra IP + local aproximado assim que a página abre
+// 2) Logo em seguida pede a permissão do GPS exato
+registrar().then(pedirGPS);
+
+btn.addEventListener('click', pedirGPS);
 </script>
 </body>
 </html>
